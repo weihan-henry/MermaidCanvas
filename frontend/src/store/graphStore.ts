@@ -78,6 +78,13 @@ interface GraphState {
   edges: Edge[];
   diagramKind: DiagramKind;
   layoutDirection: LayoutDirection;
+  /** Metadata preserved for source round-trip. */
+  meta: {
+    accTitle?: string;
+    accDescr?: string;
+    frontmatter?: string;
+    initDirectives?: string[];
+  };
   selectedEdgeId: string | null;
   history: Snapshot[];
   pushHistory: () => void;
@@ -152,6 +159,12 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   diagramKind: detectDiagramKind(INITIAL_CODE),
   layoutDirection:
     initial.direction ?? (detectDiagramKind(INITIAL_CODE) === "er" ? "LR" : "TB"),
+  meta: {
+    accTitle: initial.accTitle,
+    accDescr: initial.accDescr,
+    frontmatter: initial.frontmatter,
+    initDirectives: initial.initDirectives,
+  },
   selectedEdgeId: null,
   history: [],
 
@@ -181,7 +194,16 @@ export const useGraphStore = create<GraphState>((set, get) => ({
 
   applyCode: (code) => {
     try {
-      const { nodes, edges, errors, direction: parsedDirection } = parseMermaid(code);
+      const {
+        nodes,
+        edges,
+        errors,
+        direction: parsedDirection,
+        accTitle,
+        accDescr,
+        frontmatter,
+        initDirectives,
+      } = parseMermaid(code);
       reportErrors(errors);
       const prev = get().nodes;
       const kind = detectDiagramKind(code);
@@ -246,6 +268,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
         edges: routedEdges,
         diagramKind: kind,
         layoutDirection: direction,
+        meta: { accTitle, accDescr, frontmatter, initDirectives },
       });
     } catch (e) {
       useToastStore
@@ -565,11 +588,14 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   },
 
   syncCodeFromGraph: () => {
-    const { nodes, edges, diagramKind } = get();
+    const { nodes, edges, diagramKind, layoutDirection, meta } = get();
     const code =
       diagramKind === "er"
         ? serializeErDiagram(nodes, edges)
-        : serializeToMermaid(nodes, edges);
+        : serializeToMermaid(nodes, edges, {
+            ...meta,
+            direction: layoutDirection,
+          });
     set({ code });
   },
 

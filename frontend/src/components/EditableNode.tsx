@@ -14,6 +14,127 @@ interface ErAttribute {
   comment?: string;
 }
 
+/** Map common FontAwesome class names to a Unicode glyph fallback. We don't
+ *  ship the FontAwesome font; this is purely so labels containing `fa:fa-car`
+ *  show *something* recognizable rather than literal text. */
+const FA_GLYPH: Record<string, string> = {
+  "fa-car": "🚗",
+  "fa-truck": "🚚",
+  "fa-plane": "✈️",
+  "fa-train": "🚆",
+  "fa-ship": "🚢",
+  "fa-bus": "🚌",
+  "fa-home": "🏠",
+  "fa-user": "👤",
+  "fa-users": "👥",
+  "fa-check": "✓",
+  "fa-times": "✕",
+  "fa-star": "★",
+  "fa-heart": "♥",
+  "fa-cog": "⚙",
+  "fa-search": "🔍",
+  "fa-envelope": "✉",
+  "fa-phone": "📞",
+  "fa-camera": "📷",
+  "fa-folder": "📁",
+  "fa-file": "📄",
+  "fa-database": "🗄",
+  "fa-server": "🖥",
+  "fa-cloud": "☁",
+  "fa-lock": "🔒",
+  "fa-unlock": "🔓",
+  "fa-key": "🔑",
+  "fa-bell": "🔔",
+  "fa-calendar": "📅",
+  "fa-clock": "🕒",
+  "fa-warning": "⚠",
+  "fa-exclamation": "❗",
+  "fa-question": "❓",
+  "fa-info": "ℹ",
+};
+
+/** Render a label that may contain FontAwesome tokens (`fa:fa-car`) and/or
+ *  inline Markdown (when `markdown` is true: **bold**, *italic*, line breaks).
+ *  When `icon` or `img` are supplied from @{ shape: icon/image, ... } the
+ *  glyph/image is rendered alongside the label.
+ */
+function LabelText({
+  text,
+  markdown,
+  icon,
+  img,
+}: {
+  text: string;
+  markdown?: boolean;
+  icon?: string;
+  img?: string;
+}) {
+  // First pass: replace `fa:fa-name` and `fak:...` tokens with glyphs.
+  const withGlyphs = text.replace(
+    /\bfa[bsrldk]?:([\w-]+)/g,
+    (_m, name) => FA_GLYPH[name] ?? `[${name}]`,
+  );
+
+  let body: React.ReactNode = withGlyphs;
+  if (markdown) {
+    // Very small Markdown: **bold**, *italic*, and newlines.
+    const parts: React.ReactNode[] = [];
+    const lines = withGlyphs.split(/\r?\n/);
+    lines.forEach((ln, li) => {
+      // Walk the line, alternating between literal text and **/* spans.
+      let remaining = ln;
+      let key = 0;
+      while (remaining.length > 0) {
+        const bold = remaining.match(/\*\*([^*]+)\*\*/);
+        const italic = remaining.match(/(?<!\*)\*([^*]+)\*(?!\*)/);
+        let next: { start: number; end: number; node: React.ReactNode } | null = null;
+        if (bold && bold.index !== undefined) {
+          next = {
+            start: bold.index,
+            end: bold.index + bold[0].length,
+            node: <strong key={`b${li}-${key++}`}>{bold[1]}</strong>,
+          };
+        }
+        if (italic && italic.index !== undefined) {
+          if (!next || italic.index < next.start) {
+            next = {
+              start: italic.index,
+              end: italic.index + italic[0].length,
+              node: <em key={`i${li}-${key++}`}>{italic[1]}</em>,
+            };
+          }
+        }
+        if (!next) {
+          parts.push(remaining);
+          break;
+        }
+        if (next.start > 0) parts.push(remaining.slice(0, next.start));
+        parts.push(next.node);
+        remaining = remaining.slice(next.end);
+      }
+      if (li < lines.length - 1) parts.push(<br key={`br${li}`} />);
+    });
+    body = parts;
+  }
+
+  return (
+    <span
+      className="text-sm select-none"
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, textAlign: "center" }}
+    >
+      {img && (
+        <img
+          src={img}
+          alt=""
+          style={{ width: 24, height: 24, objectFit: "contain" }}
+        />
+      )}
+      {icon && <span style={{ fontSize: 16 }}>{FA_GLYPH[icon] ?? `[${icon}]`}</span>}
+      <span>{body}</span>
+    </span>
+  );
+}
+
 interface ShapeFrameProps {
   shape: ShapeKind;
   selected: boolean;
@@ -466,7 +587,12 @@ export function EditableNode({ id, data, selected }: NodeProps) {
       style={{ width: Math.max(60, draft.length * 8) }}
     />
   ) : (
-    <span className="text-sm select-none">{data?.label ?? id}</span>
+    <LabelText
+      text={data?.label ?? id}
+      markdown={!!data?.markdown}
+      icon={(data?.extras as Record<string, string> | undefined)?.icon}
+      img={(data?.extras as Record<string, string> | undefined)?.img}
+    />
   );
 
   const dims = ((): { width: number; height: number } => {
@@ -495,15 +621,32 @@ export function EditableNode({ id, data, selected }: NodeProps) {
 
   const attributes = (data?.attributes as ErAttribute[] | undefined) ?? [];
 
+  const click = data?.click as
+    | { kind: "url" | "callback"; target: string; linkTarget?: string }
+    | undefined;
+  const tooltip = data?.tooltip as string | undefined;
+
   return (
     <div
       className="mc-node"
+      title={tooltip}
       onDoubleClick={(e) => {
         if (shape === "entity") return;
         e.stopPropagation();
         setEditing(true);
       }}
-      style={{ position: "relative" }}
+      onClick={(e) => {
+        // Only treat as link if the user clicked on the label area (not on
+        // a handle) and this node has a URL click binding.
+        if (click?.kind === "url") {
+          e.stopPropagation();
+          window.open(click.target, click.linkTarget || "_blank");
+        }
+      }}
+      style={{
+        position: "relative",
+        cursor: click?.kind === "url" ? "pointer" : undefined,
+      }}
     >
       {shape === "entity" ? (
         <EntityFrame

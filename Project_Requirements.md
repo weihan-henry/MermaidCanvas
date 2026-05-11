@@ -86,22 +86,22 @@ Comparison against the [Mermaid flowchart spec](https://mermaid.ai/open-source/s
 
 ##### Logic Syntax (graph structure & semantics)
 
-- [ ] **Edge IDs** (`e1@-->`, `e1@{ animate: true }`) — recognize `id@` prefix on an edge token; carry the id on `Edge.id` so it round-trips and so `linkStyle` / animation directives can target it.
-- [ ] **`@{ shape: ... }` node syntax** (Mermaid v11.3+) — accept the new shape-name vocabulary (`bang`, `cloud`, `hourglass`, `bolt`, `brace`, `lean-r`, `cyl`, `doc`, `rounded`, `tri`, `flag`, `hex`, etc.) as alternates for the bracket forms.
-- [ ] **Icon shape** (`A@{ shape: icon, icon: name, form: square|circle|rounded, label, pos: t|b, h }`) — render an icon glyph inside the node frame.
-- [ ] **Image shape** (`A@{ img: url, label, pos: t|b, w, h, constraint: on|off }`) — render an `<img>` inside the node frame with the constraint flag.
-- [ ] **Markdown strings** in labels (backtick-quoted: `["`+`**bold** and *italics*`+`"]`) — parse and render bold/italic/newline; auto-wrap on width.
-- [ ] **HTML entity codes** in labels (`&#35;`, `&amp;`, `&lt;`, etc.) — decode in the parser, encode on serialize.
-- [ ] **Quote-escaped special characters** in labels (e.g. `["A &quot;quoted&quot; word"]`) — pass through correctly in both directions.
-- [ ] **Click handlers** (`click nodeId callback`, `click nodeId call cb()`) — store the binding; the canvas can ignore execution but the syntax must round-trip.
-- [ ] **URL links** (`click nodeId "https://…" "tooltip"`, `click nodeId href "url" "_blank"`) — store the URL/tooltip/target; render the node as a clickable link.
-- [ ] **Tooltips** — surface the tooltip string on hover; preserve in source.
-- [ ] **`direction` inside a subgraph block** — currently we recognize the keyword globally; per-subgraph direction (different from the parent flowchart) is not honored by our auto-layout.
-- [ ] **Multidirectional arrow chains** (e.g. `A -->|text| B<--C` on one line) — currently we parse the first edge and drop the suffix. Split into two edges.
-- [ ] **Comments mid-line** — only line-leading `%%` is stripped today; tail comments after a node/edge declaration are not.
-- [ ] **`accTitle` / `accDescr` accessibility statements** — keep them in source (no canvas effect needed).
-- [ ] **Configuration directives** (`---\nconfig:\n  flowchart:\n    defaultRenderer: elk\n---`) — at least preserve them; ideally honor `curve` config for default edge curves.
-- [ ] **FontAwesome icons** in labels (`fa:fa-car`, `fab:`, `fas:` …) — map to a glyph (e.g. via Unicode emoji fallback) instead of rendering the literal `fa:fa-car` text.
+- [x] **Edge IDs** (`e1@-->`) — `id@` prefix recognized at the start of an edge line; the user-provided id is stored on `Edge.id` and re-emitted on serialize.
+- [x] **`@{ shape: ... }` node syntax** (Mermaid v11.3+) — `A@{ shape: hex, label: "X" }` accepted; an alias table maps the new shape vocabulary (`bang`, `cloud`, `hourglass`, `bolt`, `brace`, `lean-r`, `cyl`, `doc`, `rounded`, `tri`, `flag`, `hex`, etc.) onto our internal shape kinds.
+- [x] **Icon shape** (`A@{ shape: icon, icon: name, label, pos }`) — renders the named glyph (FontAwesome name → Unicode fallback) alongside the label.
+- [x] **Image shape** (`A@{ img: url, label, w, h }`) — renders an `<img>` inside the node frame next to the label.
+- [x] **Markdown strings** in labels (backtick-quoted `"`+`**bold** *italic*`+`"`) — parsed, stored with `markdown: true`, rendered with `<strong>`/`<em>`/`<br>`.
+- [x] **HTML entity codes** in labels (`&#35;`, `&amp;`, `&lt;`, etc.) — decoded in the parser; quoted labels with whitespace re-encode on serialize.
+- [x] **Quote-escaped special characters** in labels (`&quot;`) — round-trip preserved.
+- [x] **Click handlers** (`click nodeId callback`, `click nodeId call cb()`) — bound onto `node.data.click`; round-tripped through serialize.
+- [x] **URL links** (`click nodeId "https://…" "tooltip" _blank`) — opens the URL on node click; tooltip and link-target preserved.
+- [x] **Tooltips** — surfaced via the native `title` attribute on the node wrapper; round-tripped.
+- [x] **`direction` inside a subgraph block** — captured per-subgraph and stored on `node.data.subgraphDirection`; emitted on serialize. (Per-subgraph layout direction not yet honored by Dagre.)
+- [x] **Multidirectional arrow chains** (`A -->|t| B<--C`) — `splitMultiEdge` walks the line and emits each segment as a separate edge.
+- [x] **Comments mid-line** — `stripTrailingComment` removes a `%% …` tail from every line, respecting quoted strings.
+- [x] **`accTitle` / `accDescr` accessibility statements** — captured and re-emitted via the store's `meta` field.
+- [x] **Configuration directives** (`---\nconfig:\n  ...\n---`, `%%{init: ...}%%`) — preserved verbatim and re-emitted at the top of the serialized source.
+- [x] **FontAwesome icons** in labels (`fa:fa-car`, `fab:` …) — recognized and rewritten to a Unicode glyph fallback (subset map; unknown names render as `[name]`).
 
 ##### Styling Syntax (cosmetic)
 
